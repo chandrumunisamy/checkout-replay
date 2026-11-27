@@ -13,7 +13,13 @@ uv sync --locked
 uv run uvicorn checkout_replay.api:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. Start with **Pool exhaustion** and run verification. The paired plots show each request on a common time scale, with a keyboard-accessible inspector for comparing one request across runs. Switch to **Slow catalog** and try **Timeout lookup baseline**. A larger timeout can reduce the 504 count while leaving requests above the latency budget. **Incomplete telemetry** ends in escalation. Each run exports JSON with evidence, attempts, check outcomes, and the verified artifact if there is one.
+Open http://127.0.0.1:8000. Start with **Slow catalog**.
+
+1. Click **Try a longer timeout**. The 504 count drops to zero, but all 24 requests still miss the 80 ms limit. The verifier rejects the change.
+2. Click **Try the cache fallback**. The same requests complete within the limit, and the regression checks pass.
+3. Open **Missing evidence** and click **Check what we know**. The workflow has insufficient evidence to propose a fix.
+
+The default view shows before-and-after counts and the verdict. Expand **Inspect individual requests** for the timing plots. Expand **See verification checks and export** for the diff and run JSON.
 
 ## Evaluate from the terminal
 

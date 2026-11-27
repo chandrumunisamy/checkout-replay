@@ -21,7 +21,7 @@ def api(method, path, **kwargs):
 
 
 def test_console_and_normal_incident_path():
-    assert "Checkout incident bench" in api("GET", "/console").text
+    assert "Test a checkout fix" in api("GET", "/console").text
     assert api("GET", "/assets/console.js").status_code == 200
     assert len(api("GET", "/api/incidents").json()["incidents"]) == 3
     pool = api("POST", "/api/incidents/pool-leak/replay").json()

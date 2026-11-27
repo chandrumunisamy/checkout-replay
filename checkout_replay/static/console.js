@@ -1,5 +1,26 @@
 const byId = (id) => document.getElementById(id);
-const initialStatus = "Choose a proposal source and run verification.";
+const initialStatus = "Choose a test to see the result.";
+const demo = {
+  "slow-catalog": {
+    title: "Slow catalog",
+    description: "Checkout waits on a slow product catalog. Try giving it more time, or try using a fresh cached copy.",
+    actions: [["Try a longer timeout", "lookup"], ["Try the cache fallback", "rules"]],
+  },
+  "pool-leak": {
+    title: "Connection leak",
+    description: "Checkout runs out of database connections because completed requests keep them open.",
+    actions: [["Test releasing connections", "rules"]],
+  },
+  "missing-traces": {
+    title: "Missing evidence",
+    description: "Checkout is timing out, but the dependency logs are missing. Check whether the system has enough evidence to propose a fix.",
+    actions: [["Check what we know", "rules"]],
+  },
+};
+const summaryMeasures = [
+  ["Timed-out requests", "timeouts"],
+  ["Failed or too slow", "outside_budget"],
+];
 const measures = [
   ["Requests", "requests"],
   ["HTTP 504s", "timeouts"],
@@ -17,6 +38,7 @@ let pending;
 let before;
 let after;
 let inspected = 1;
+let modelEnabled = false;
 
 function make(tag, value, className) {
   const node = document.createElement(tag);
@@ -111,9 +133,7 @@ function chart(label, report, emptyMessage) {
 function drawCharts(emptyMessage = "Run verification to see candidate timings.") {
   byId("plot-description").textContent =
     before.requests + " requests · " + before.budget_ms + " ms budget · simulated clock";
-  const count = (report) => report ? report.outside_budget + " / " + report.requests : "—";
-  byId("budget-before").textContent = count(before);
-  byId("budget-after").textContent = count(after);
+
   byId("before").replaceChildren(chart("Faulty configuration", before));
   byId("after").replaceChildren(chart("Candidate", after, emptyMessage));
   const index = byId("request-index");
@@ -144,6 +164,18 @@ function drawEvidence(data) {
   }));
 }
 
+function drawActions(item) {
+  const actions = demo[item.id].actions;
+  const buttons = (modelEnabled ? [...actions, ["Ask the model to propose a fix", "model"]] : actions)
+    .map(([label, source], index) => {
+      const button = make("button", label, index === 0 ? "action primary" : "action");
+      button.type = "button";
+      button.addEventListener("click", () => runTest(source));
+      return button;
+    });
+  byId("actions").replaceChildren(...buttons);
+}
+
 async function choose(item, updateUrl = true) {
   if (pending) pending.abort();
   const controller = new AbortController();
@@ -156,22 +188,23 @@ async function choose(item, updateUrl = true) {
   byId("loading").hidden = false;
   byId("incident").hidden = true;
   byId("error").hidden = true;
-  byId("run-result").hidden = true;
-  byId("run-empty").hidden = false;
-  byId("run").disabled = false;
-  byId("source").disabled = false;
+  for (const section of document.querySelectorAll(".technical")) section.open = false;
+  byId("details-run").hidden = true;
   setStatus(initialStatus);
   try {
     const data = await request("/api/incidents/" + item.id, {signal: controller.signal});
     if (controller.signal.aborted) return;
-    byId("case-id").textContent = item.id.toUpperCase();
-    byId("case-title").textContent = item.title;
-    byId("case-description").textContent = item.description;
+    const copy = demo[item.id];
+    byId("case-title").textContent = copy.title;
+    byId("case-description").textContent = copy.description;
+    drawActions(item);
     drawEvidence(data);
     before = data.observation;
     after = undefined;
     inspected = 1;
-    drawCharts();
+    byId("test-rule").textContent = "The same " + before.requests +
+      " requests run each time. A fix must keep every request within " + before.budget_ms + " ms.";
+    drawSummary();
     byId("incident").hidden = false;
   } catch (error) {
     if (!controller.signal.aborted) showError(error.message + " Select the fixture to retry.");
@@ -180,22 +213,27 @@ async function choose(item, updateUrl = true) {
   }
 }
 
-function comparison(report) {
-  const table = make("table", undefined, "comparison");
+function drawSummary(emptyMessage) {
+  byId("summary-table").replaceChildren(comparison({before, after}, summaryMeasures, "result-table"));
+  drawCharts(emptyMessage);
+}
+
+function comparison(report, rows = measures, className = "comparison") {
+  const table = make("table", undefined, className);
   const header = table.createTHead().insertRow();
-  for (const label of ["Metric", "Faulty", "Candidate"]) {
+  for (const label of ["Measure", "Before", "After"]) {
     const cell = make("th", label);
     cell.scope = "col";
     header.append(cell);
   }
   const body = table.createTBody();
-  for (const [label, key, unit = ""] of measures) {
+  for (const [label, key, unit = ""] of rows) {
     const row = body.insertRow();
     const title = make("th", label);
     title.scope = "row";
     row.append(title);
     row.insertCell().textContent = report.before[key] + unit;
-    row.insertCell().textContent = report.after[key] + unit;
+    row.insertCell().textContent = report.after ? report.after[key] + unit : "—";
   }
   return table;
 }
@@ -211,11 +249,21 @@ function exportRun(result) {
 }
 
 function drawResult(result) {
-  const labels = {verified: "Verified for review", escalated: "Escalated", blocked: "Blocked"};
-  setStatus(labels[result.status] + " · " + result.reason, result.status);
   const measured = result.attempts.filter((attempt) => attempt.verification).at(-1);
   after = measured?.verification.after;
-  drawCharts("No candidate timings were recorded.");
+  let verdict = result.reason;
+  if (result.status === "verified") {
+    verdict = "Fix passed. All requests met the time limit and the regression checks passed.";
+  } else if (result.status === "escalated" && after?.outside_budget > 0) {
+    verdict = "Fix rejected. " + after.outside_budget + " of " + after.requests +
+      " requests still failed or took too long.";
+  } else if (result.status === "escalated" && result.reason.includes("no dependency spans")) {
+    verdict = "No fix proposed. The dependency evidence is missing.";
+  } else if (result.status === "blocked") {
+    verdict = "Test blocked. " + result.reason;
+  }
+  setStatus(verdict, result.status);
+  drawSummary("No candidate timings were recorded.");
   const blocks = result.attempts.map((attempt, index) => {
     const block = make("div", undefined, "result-block");
     block.append(make("h4", "Attempt " + (index + 1)));
@@ -247,27 +295,24 @@ function drawResult(result) {
   download.type = "button";
   download.addEventListener("click", () => exportRun(result));
   byId("run-result").replaceChildren(...blocks, download);
-  byId("run-empty").hidden = true;
-  byId("run-result").hidden = false;
+  byId("details-run").hidden = false;
 }
 
 byId("request-index").addEventListener("input", (event) => updateInspector(Number(event.target.value)));
 
-byId("run").addEventListener("click", async () => {
+async function runTest(source) {
   if (pending) pending.abort();
   const controller = new AbortController();
   pending = controller;
-  byId("run").disabled = true;
-  byId("source").disabled = true;
+  const buttons = [...byId("actions").querySelectorAll("button")];
+  for (const button of buttons) button.disabled = true;
   byId("error").hidden = true;
-  byId("run-result").hidden = true;
-  byId("run-empty").hidden = false;
+  byId("details-run").hidden = true;
   after = undefined;
-  drawCharts("Recording candidate timings…");
-  setStatus("Running verification…");
+  drawSummary("Recording candidate timings…");
+  setStatus("Testing the change…");
   try {
-    const source = encodeURIComponent(byId("source").value);
-    const result = await request("/api/incidents/" + active + "/replay?source=" + source,
+    const result = await request("/api/incidents/" + active + "/replay?source=" + encodeURIComponent(source),
       {method: "POST", signal: controller.signal, headers: {"X-Checkout-Replay-Request": "console"}});
     if (!controller.signal.aborted) {
       drawResult(result);
@@ -275,35 +320,31 @@ byId("run").addEventListener("click", async () => {
     }
   } catch (error) {
     if (!controller.signal.aborted) {
-      drawCharts("No candidate timings were recorded.");
+      drawSummary("No candidate timings were recorded.");
       setStatus("Could not complete verification. " + error.message, "blocked");
     }
   } finally {
     if (!controller.signal.aborted) {
-      byId("run").disabled = false;
-      byId("source").disabled = false;
+      for (const button of buttons) button.disabled = false;
     }
   }
-});
+}
 
 async function start() {
   try {
     const available = await request("/api/incidents");
-    if (available.model_enabled) {
-      const option = make("option", "Live model");
-      option.value = "model";
-      byId("source").append(option);
-    }
+    modelEnabled = available.model_enabled;
     byId("verifier").textContent = available.verifier === "docker" ? "Isolated worker" : "Local verifier";
-    for (const item of available.incidents) {
-      const button = make("button", item.title, "case");
+        const ordered = Object.keys(demo).map((id) => available.incidents.find((item) => item.id === id));
+    for (const item of ordered) {
+      const button = make("button", demo[item.id].title, "case");
       button.type = "button";
       button.dataset.case = item.id;
       button.addEventListener("click", () => choose(item));
       byId("case-list").append(button);
     }
     const selected = available.incidents.find((item) => "#" + item.id === location.hash);
-    const first = available.incidents[0];
+    const first = ordered[0];
     await choose(selected || first, Boolean(selected) || !location.hash);
   } catch (error) {
     showError(error.message + " Reload to retry.");
