@@ -127,6 +127,10 @@ def replay(case: Incident, config: dict[str, Any]) -> dict[str, Any]:
         "timeouts": timeouts,
         "outside_budget": violations,
         "p95_ms": durations[(len(durations) * 95 + 99) // 100 - 1],
+        "budget_ms": SUCCESS_BUDGET_MS,
+        "request_samples": [
+            {"elapsed_ms": row.elapsed_ms, "http_status": row.http_status} for row in results
+        ],
         "spans": [
             {
                 "id": f"span-{i + 1:02d}",

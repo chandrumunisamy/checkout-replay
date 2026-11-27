@@ -10,6 +10,6 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q
-      - run: uv run python -m aegisops eval
-      - run: docker build -t aegisops-replay:local .
-      - run: uv run python -m aegisops eval --verifier docker
+      - run: uv run python -m checkout_replay eval
+      - run: docker build -t checkout-replay:local .
+      - run: uv run python -m checkout_replay eval --verifier docker

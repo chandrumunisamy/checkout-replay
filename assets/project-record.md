@@ -1,11 +1,9 @@
 # Workbench design
 
-The console reads like a working incident file. The incident selector, observed dependency spans, and replay findings stay on the same page. The primary interaction switches the proposal source and reruns the workload, so a candidate that removes errors while missing the latency budget is easy to inspect.
-
-The interface uses semantic controls, a muted paper background, a column for fixture selection, and a compact before-and-after table. The layout stacks on narrow screens. System fonts and local assets keep the console independent of external requests.
-
+The interface pairs two request timing plots on the same scale. A striped bar is an HTTP 504. A solid orange bar is a response that missed the budget, even if it returned HTTP 200. The inspector compares the same request in both plots and supports pointer, touch, and keyboard input. Mobile places the controls and verdict ahead of the plots.
 
 ## Verification record
-- Edge desktop at 1440 by 1080 and touch emulation at 390 by 844. Replayed a verified fix, a rejected timeout increase, and a missing-evidence escalation. Checked keyboard focus, fixture restoration on reload, JSON download, and horizontal reflow.
-- Mobile initially hid span IDs and required scrolling to find the result. The final console shows IDs at narrow widths and moves focus to Verification when a run completes.
-- Offline evaluation, provider contract tests, package build, and worker stdin/stdout protocol passed. The isolated Docker run blocked on a missing runtime. The configured live-model endpoint was unreachable.
+
+- Edge desktop at 1440 by 1060 and touch emulation at 390 by 844. Replayed a verified fix, a rejected timeout increase, and an escalation without a measured candidate. Checked keyboard inspection, focus, fixture restoration on reload, JSON export with request timings, and horizontal reflow.
+- Added the count of requests outside budget beside the verdict after reviewing the first desktop and mobile render. Retested the recovered and rejected candidates and inspected both final layouts.
+- Eight tests, lint, formatting, and the 12-variant offline evaluation passed. The Docker runtime and configured live endpoint were unavailable in the initial verification environment.

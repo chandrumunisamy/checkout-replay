@@ -1,5 +1,5 @@
 **
-!aegisops/
-aegisops/**
-!aegisops/lab.py
-!aegisops/checkout.json
+!checkout_replay/
+checkout_replay/**
+!checkout_replay/lab.py
+!checkout_replay/checkout.json

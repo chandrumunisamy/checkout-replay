@@ -1,6 +1,6 @@
 [project]
-name = "aegisops"
-version = "0.2.0"
+name = "checkout-replay"
+version = "0.3.0"
 description = "Evidence and workload replay for bounded incident repair"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -22,7 +22,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["aegisops*"]
+include = ["checkout_replay*"]
 
 [tool.setuptools.package-data]
-aegisops = ["static/*", "checkout.json"]
+checkout_replay = ["static/*", "checkout.json"]

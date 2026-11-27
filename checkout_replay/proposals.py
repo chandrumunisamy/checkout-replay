@@ -73,9 +73,9 @@ class ModelSettings:
 
     @classmethod
     def from_env(cls) -> ModelSettings:
-        model = os.getenv("AEGISOPS_MODEL")
+        model = os.getenv("CHECKOUT_REPLAY_MODEL")
         if not model:
-            raise ValueError("Set AEGISOPS_MODEL to enable live proposals.")
+            raise ValueError("Set CHECKOUT_REPLAY_MODEL to enable live proposals.")
 
         def rate(name: str) -> float | None:
             import math
@@ -92,8 +92,8 @@ class ModelSettings:
             os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/"),
             model,
             os.getenv("OPENAI_API_KEY", ""),
-            rate("AEGISOPS_INPUT_USD_PER_MTOK"),
-            rate("AEGISOPS_OUTPUT_USD_PER_MTOK"),
+            rate("CHECKOUT_REPLAY_INPUT_USD_PER_MTOK"),
+            rate("CHECKOUT_REPLAY_OUTPUT_USD_PER_MTOK"),
         )
 
 

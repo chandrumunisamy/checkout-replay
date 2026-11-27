@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout Replay</title>
+  <meta name="description" content="An incident replay bench for checkout failures and candidate repairs.">
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/console.css">
+  <script defer src="/assets/console.js"></script>
+</head>
+<body>
+  <a class="skip" href="#workbench">Skip to workbench</a>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <div class="brand"><img src="/assets/mark.svg" width="34" height="34" alt=""> Checkout Replay</div>
+      <nav class="page-links" aria-label="On this page">
+        <a href="#workbench">Workbench</a><a href="#evidence-title">Evidence</a>
+      </nav>
+    </div>
+  </header>
+  <main class="frame" id="workbench">
+    <div class="intro">
+      <h1>Checkout incident bench<span>.</span></h1>
+      <p>Run a checkout failure twice. Compare the faulty configuration with a candidate under the same workload.</p>
+    </div>
+    <div class="switcher">
+      <h2 id="case-label">Incident fixture</h2>
+      <nav id="case-list" aria-labelledby="case-label"></nav>
+    </div>
+    <div id="error" class="notice error" role="alert" hidden></div>
+    <p id="loading" class="notice" role="status">Loading incident fixtures…</p>
+    <div id="incident" hidden>
+      <section class="bench" aria-labelledby="workload-title">
+        <div class="plot-shell">
+          <div class="plot-head">
+            <div>
+              <h2 id="workload-title">Request replay</h2>
+              <p id="plot-description"></p>
+            </div>
+            <div class="legend" aria-label="Plot legend">
+              <span><i class="key ok"></i> Within budget</span>
+              <span><i class="key late"></i> Over budget</span>
+              <span><i class="key timeout"></i> HTTP 504</span>
+            </div>
+          </div>
+          <div id="before"></div>
+          <div id="after"></div>
+          <div class="inspector">
+            <label for="request-index">Inspect request</label>
+            <input id="request-index" type="range" min="1" max="24" value="1">
+            <output id="request-reading" for="request-index"></output>
+          </div>
+        </div>
+        <div class="instrument">
+          <div class="instrument-id">
+            <span id="case-id"></span><span id="revision"></span>
+          </div>
+          <h2 id="case-title"></h2>
+          <p id="case-description" class="case-description"></p>
+          <div class="controls">
+            <label for="source">Proposal source</label>
+            <select id="source">
+              <option value="rules">Evidence rules</option>
+              <option value="lookup">Timeout lookup baseline</option>
+            </select>
+            <button id="run" type="button">Run verification <span aria-hidden="true">↵</span></button>
+          </div>
+          <div class="budget-readout">
+            <p>Requests outside budget</p>
+            <dl>
+              <div><dt>Faulty</dt><dd id="budget-before"></dd></div>
+              <div><dt>Candidate</dt><dd id="budget-after"></dd></div>
+            </dl>
+          </div>
+          <div class="result-summary">
+            <h3 id="result-title" tabindex="-1">Verification</h3>
+            <p id="run-status" class="notice" role="status"></p>
+            <p id="verifier" class="verifier"></p>
+          </div>
+        </div>
+      </section>
+      <div class="reading">
+        <section class="evidence" aria-labelledby="evidence-title">
+          <h2 id="evidence-title">Observed evidence</h2>
+          <p id="observations" class="observations"></p>
+          <h3>Dependency spans</h3>
+          <div id="traces"></div>
+          <div id="runbooks"></div>
+        </section>
+        <section class="results" aria-labelledby="details-title">
+          <h2 id="details-title">Run details</h2>
+          <p id="run-empty" class="secondary">Run verification to see the checks and configuration diff.</p>
+          <div id="run-result" hidden></div>
+        </section>
+      </div>
+    </div>
+    <footer>Workload timings use a simulated clock. Model calls, when enabled, are timed separately.</footer>
+  </main>
+</body>
+</html>

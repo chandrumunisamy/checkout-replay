@@ -3,11 +3,11 @@ import json
 
 import httpx
 
-from aegisops.api import app
-from aegisops.evaluate import evaluate
-from aegisops.lab import DEMO
-from aegisops.proposals import ModelProvider, ModelSettings
-from aegisops.workflow import run_incident
+from checkout_replay.api import app
+from checkout_replay.evaluate import evaluate
+from checkout_replay.lab import DEMO
+from checkout_replay.proposals import ModelProvider, ModelSettings
+from checkout_replay.workflow import run_incident
 
 
 def api(method, path, **kwargs):
@@ -21,13 +21,17 @@ def api(method, path, **kwargs):
 
 
 def test_console_and_normal_incident_path():
-    assert "Incident replay" in api("GET", "/console").text
+    assert "Checkout incident bench" in api("GET", "/console").text
     assert api("GET", "/assets/console.js").status_code == 200
     assert len(api("GET", "/api/incidents").json()["incidents"]) == 3
     pool = api("POST", "/api/incidents/pool-leak/replay").json()
     assert pool["status"] == "verified"
     assert pool["handoff"]["checkout_config"]["release_after_checkout"] is True
-    assert pool["attempts"][0]["verification"]["before"]["timeouts"] == 20
+    before = pool["attempts"][0]["verification"]["before"]
+    assert before["timeouts"] == 20
+    assert len(before["request_samples"]) == before["requests"]
+    assert sum(sample["http_status"] == 504 for sample in before["request_samples"]) == 20
+    assert before["budget_ms"] == 80
     catalog = api("POST", "/api/incidents/slow-catalog/replay").json()
     assert catalog["handoff"]["checkout_config"]["fallback_to_cache"] is True
     assert catalog["attempts"][0]["verification"]["after"]["timeouts"] == 0
@@ -49,8 +53,8 @@ def test_timeout_change_can_hide_errors_and_still_fail_replay():
 
 
 def test_docker_failure_blocks_without_local_fallback(monkeypatch):
-    monkeypatch.setenv("AEGISOPS_VERIFIER", "docker")
-    monkeypatch.setenv("AEGISOPS_DOCKER", "aegisops-unavailable-test-binary")
+    monkeypatch.setenv("CHECKOUT_REPLAY_VERIFIER", "docker")
+    monkeypatch.setenv("CHECKOUT_REPLAY_DOCKER", "checkout-replay-unavailable-test-binary")
     result = api("POST", "/api/incidents/pool-leak/replay").json()
     assert result["status"] == "blocked"
     assert result["handoff"] is None
@@ -58,7 +62,7 @@ def test_docker_failure_blocks_without_local_fallback(monkeypatch):
 
 
 def test_live_model_disabled_by_default(monkeypatch):
-    monkeypatch.delenv("AEGISOPS_ENABLE_MODEL", raising=False)
+    monkeypatch.delenv("CHECKOUT_REPLAY_ENABLE_MODEL", raising=False)
     assert api("POST", "/api/incidents/pool-leak/replay?source=model").status_code == 409
 
 
@@ -98,15 +102,15 @@ def test_model_retry_uses_measured_failure_and_real_adapter(monkeypatch):
         ModelSettings("https://test.invalid/v1", "test-model", "", 1.0, 2.0),
         transport=httpx.MockTransport(reply),
     )
-    monkeypatch.setenv("AEGISOPS_ENABLE_MODEL", "1")
-    monkeypatch.setenv("AEGISOPS_MODEL", "test-model")
-    monkeypatch.setattr("aegisops.api.ModelProvider", lambda _: provider)
+    monkeypatch.setenv("CHECKOUT_REPLAY_ENABLE_MODEL", "1")
+    monkeypatch.setenv("CHECKOUT_REPLAY_MODEL", "test-model")
+    monkeypatch.setattr("checkout_replay.api.ModelProvider", lambda _: provider)
     rejected = api("POST", "/api/incidents/slow-catalog/replay?source=model")
     assert rejected.status_code == 403
     result = api(
         "POST",
         "/api/incidents/slow-catalog/replay?source=model",
-        headers={"X-AegisOps-Request": "console"},
+        headers={"X-Checkout-Replay-Request": "console"},
     ).json()
     assert result["status"] == "verified"
     assert len(calls) == 2

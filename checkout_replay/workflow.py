@@ -22,9 +22,9 @@ class ReplayUnavailable(RuntimeError):
 
 
 def _docker_replay(case: Incident, config: dict) -> dict:
-    name = f"aegisops-{uuid.uuid4().hex}"
+    name = f"checkout-replay-{uuid.uuid4().hex}"
     cmd = [
-        os.getenv("AEGISOPS_DOCKER", "docker"),
+        os.getenv("CHECKOUT_REPLAY_DOCKER", "docker"),
         "run",
         "--rm",
         "-i",
@@ -47,7 +47,7 @@ def _docker_replay(case: Incident, config: dict) -> dict:
         "0.5",
         "--user",
         "65534:65534",
-        os.getenv("AEGISOPS_REPLAY_IMAGE", "aegisops-replay:local"),
+        os.getenv("CHECKOUT_REPLAY_IMAGE", "checkout-replay:local"),
     ]
     try:
         child = subprocess.run(
@@ -113,8 +113,8 @@ def patch_text(candidate: dict) -> str:
         difflib.unified_diff(
             config_bytes(BASE_CONFIG).decode().splitlines(keepends=True),
             config_bytes(candidate).decode().splitlines(keepends=True),
-            "a/aegisops/checkout.json",
-            "b/aegisops/checkout.json",
+            "a/checkout_replay/checkout.json",
+            "b/checkout_replay/checkout.json",
         )
     )
 

@@ -14,7 +14,7 @@ from .lab import DEMO
 from .proposals import ModelProvider, ModelSettings
 from .workflow import run_incident
 
-app = FastAPI(title="AegisOps", version="0.2.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="Checkout Replay", version="0.3.0", docs_url=None, redoc_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 static = Path(__file__).with_name("static")
 app.mount("/assets", StaticFiles(directory=static), name="assets")
@@ -29,11 +29,11 @@ def get_incident(incident_id: str):
 
 
 def backend() -> str:
-    return os.getenv("AEGISOPS_VERIFIER", "local")
+    return os.getenv("CHECKOUT_REPLAY_VERIFIER", "local")
 
 
 def live_enabled() -> bool:
-    return os.getenv("AEGISOPS_ENABLE_MODEL") == "1"
+    return os.getenv("CHECKOUT_REPLAY_ENABLE_MODEL") == "1"
 
 
 @app.get("/", include_in_schema=False)
@@ -60,14 +60,14 @@ async def incident(incident_id: str):
 async def replay_incident(
     incident_id: str,
     source: Literal["rules", "model", "lookup"] = "rules",
-    x_aegisops_request: str | None = Header(default=None),
+    x_checkout_replay_request: str | None = Header(default=None),
 ):
     case = get_incident(incident_id)
     provider = None
     if source == "model":
         if not live_enabled():
             raise HTTPException(409, "Live proposals are disabled on this server.")
-        if x_aegisops_request != "console":
+        if x_checkout_replay_request != "console":
             raise HTTPException(403, "Live replay requires the console request header.")
         try:
             provider = ModelProvider(ModelSettings.from_env())
