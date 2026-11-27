@@ -1,0 +1,5 @@
+**
+!aegisops/
+aegisops/**
+!aegisops/lab.py
+!aegisops/checkout.json

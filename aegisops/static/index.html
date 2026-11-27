@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AegisOps | Incident Replay</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/console.css">
+  <script defer src="/assets/console.js"></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to incident</a>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <div class="brand"><img src="/assets/mark.svg" width="30" height="30" alt=""> AegisOps</div>
+      <span class="environment">Local incident lab</span>
+    </div>
+  </header>
+  <main class="frame" id="workspace">
+    <div class="intro">
+      <p class="eyebrow">OPERATIONS / CHECKOUT</p>
+      <h1>Incident replay</h1>
+      <p>Trace a checkout failure and test a proposed repair against the same workload.</p>
+    </div>
+    <div class="workbench">
+      <aside aria-labelledby="case-label">
+        <div class="side-heading"><h2 id="case-label">Incident fixtures</h2><span id="case-count"></span></div>
+        <nav id="case-list" aria-label="Incident fixtures"></nav>
+        <p class="side-note">Each fixture uses a controlled checkout workload and a simulated clock.</p>
+      </aside>
+      <section class="workspace" aria-labelledby="case-title">
+        <div id="error" class="notice error" role="alert" hidden></div>
+        <div id="loading" class="notice" role="status">Loading incident fixtures…</div>
+        <div id="incident" hidden>
+          <div class="incident-head">
+            <div>
+              <p id="case-id" class="eyebrow"></p>
+              <h2 id="case-title"></h2>
+              <p id="case-description"></p>
+            </div>
+            <div class="controls">
+              <label for="source">Proposal source</label>
+              <select id="source">
+                <option value="rules">Evidence rules</option>
+                <option value="lookup">Timeout lookup baseline</option>
+              </select>
+              <button id="run" type="button">Run verification <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+          <section class="evidence" aria-labelledby="evidence-title">
+            <div class="section-heading"><h3 id="evidence-title">Observed failure</h3><span id="revision" class="mono"></span></div>
+            <div id="observations" class="facts"></div>
+            <div class="trace-section">
+              <p class="minor">Dependency spans</p>
+              <div id="traces"></div>
+            </div>
+            <div id="runbooks"></div>
+          </section>
+          <section class="results" aria-labelledby="result-title">
+            <div class="section-heading"><h3 id="result-title" tabindex="-1">Verification</h3><span id="verifier" class="mono"></span></div>
+            <p id="run-status" class="notice" role="status">Run verification to compare the candidate with the faulty revision.</p>
+            <div id="run-result" hidden></div>
+          </section>
+        </div>
+      </section>
+    </div>
+    <footer>Workload times use a simulated clock. Model latency, when enabled, uses wall time.</footer>
+  </main>
+</body>
+</html>

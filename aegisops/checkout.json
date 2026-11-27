@@ -1,0 +1,5 @@
+{
+  "checkout_timeout_ms": 100,
+  "fallback_to_cache": false,
+  "release_after_checkout": false
+}
