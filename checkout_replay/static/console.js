@@ -361,7 +361,9 @@ async function runTest(source) {
 async function start() {
   try {
     if (recorded) {
-      byId("data-note").textContent = "Public demo · Recorded replays of bundled sample data. No live checkout or model calls.";
+      byId("intro-copy").textContent =
+        "Explore recorded checkout replays. Run the HTTP sandbox locally to generate fresh results.";
+      byId("data-note").textContent = "Public demo · Recorded replays of sample data. Live HTTP replay runs locally.";
       demoData = await request("./assets/demo.json");
     }
     const available = recorded ? demoData : await request("/api/incidents");

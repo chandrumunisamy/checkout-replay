@@ -39,6 +39,11 @@ async def build(destination: Path) -> None:
     # Declared by the exported document, so a failed data request is a visible error.
     html = (destination / "index.html").read_text(encoding="utf-8")
     html = html.replace('<html lang="en">', '<html lang="en" data-demo="recorded">')
+    html = html.replace(
+        "</footer>",
+        ' <a href="https://github.com/chandrumunisamy/checkout-replay'
+        '#run-the-live-browser-demo-locally">Run the live sandbox locally</a></footer>',
+    )
     capture = static.parents[1] / "benchmarks" / "http-sandbox.json"
     if capture.is_file():
         shutil.copyfile(capture, assets / "http-sandbox.json")
