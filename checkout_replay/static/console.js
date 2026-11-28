@@ -39,6 +39,8 @@ let before;
 let after;
 let inspected = 1;
 let modelEnabled = false;
+const recorded = document.documentElement.dataset.demo === "recorded";
+let demoData;
 
 function make(tag, value, className) {
   const node = document.createElement(tag);
@@ -192,7 +194,8 @@ async function choose(item, updateUrl = true) {
   byId("details-run").hidden = true;
   setStatus(initialStatus);
   try {
-    const data = await request("/api/incidents/" + item.id, {signal: controller.signal});
+    const data = recorded ? demoData.evidence[item.id] :
+      await request("/api/incidents/" + item.id, {signal: controller.signal});
     if (controller.signal.aborted) return;
     const copy = demo[item.id];
     byId("case-title").textContent = copy.title;
@@ -309,10 +312,11 @@ async function runTest(source) {
   byId("error").hidden = true;
   byId("details-run").hidden = true;
   after = undefined;
-  drawSummary("Recording candidate timings…");
-  setStatus("Testing the change…");
+  drawSummary(recorded ? "Opening the recorded run…" : "Recording candidate timings…");
+  setStatus(recorded ? "Opening the recorded run…" : "Testing the change…");
   try {
-    const result = await request("/api/incidents/" + active + "/replay?source=" + encodeURIComponent(source),
+    const result = recorded ? demoData.runs[active + "/" + source] :
+      await request("/api/incidents/" + active + "/replay?source=" + encodeURIComponent(source),
       {method: "POST", signal: controller.signal, headers: {"X-Checkout-Replay-Request": "console"}});
     if (!controller.signal.aborted) {
       drawResult(result);
@@ -332,10 +336,15 @@ async function runTest(source) {
 
 async function start() {
   try {
-    const available = await request("/api/incidents");
-    modelEnabled = available.model_enabled;
-    byId("verifier").textContent = available.verifier === "docker" ? "Isolated worker" : "Local verifier";
-        const ordered = Object.keys(demo).map((id) => available.incidents.find((item) => item.id === id));
+    if (recorded) {
+      byId("data-note").textContent = "Public demo · Recorded replays of bundled sample data. No live checkout or model calls.";
+      demoData = await request("./assets/demo.json");
+    }
+    const available = recorded ? demoData : await request("/api/incidents");
+    modelEnabled = !recorded && available.model_enabled;
+    byId("verifier").textContent = recorded ? "Recorded run from the local verifier" :
+      available.verifier === "docker" ? "Isolated worker" : "Local verifier";
+    const ordered = Object.keys(demo).map((id) => available.incidents.find((item) => item.id === id));
     for (const item of ordered) {
       const button = make("button", demo[item.id].title, "case");
       button.type = "button";
