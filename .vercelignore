@@ -1,0 +1,10 @@
+/.git
+/.venv
+/.ruff_cache
+/.pytest_cache
+/build
+/dist
+/assets
+/tests
+/benchmarks
+**/__pycache__

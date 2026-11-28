@@ -32,6 +32,7 @@ const checkLabels = {
   fault_recovered: "Checkout recovered within the budget",
   healthy_checkout: "Healthy checkout still passes",
   cache_miss_preserves_origin: "Cache misses still use the origin",
+  sample_receipts_preserved: "Successful requests returned the expected sample receipt",
 };
 let active;
 let pending;
@@ -41,6 +42,7 @@ let inspected = 1;
 let modelEnabled = false;
 const recorded = document.documentElement.dataset.demo === "recorded";
 let demoData;
+let liveSandbox;
 
 function make(tag, value, className) {
   const node = document.createElement(tag);
@@ -51,8 +53,11 @@ function make(tag, value, className) {
 
 async function request(path, options) {
   const response = await fetch(path, options);
-  const data = await response.json();
-  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed.");
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const detail = typeof data?.detail === "string" ? data.detail : "The service returned HTTP " + response.status + ".";
+    throw new Error(detail);
+  }
   return data;
 }
 
@@ -100,6 +105,7 @@ function chart(label, report, emptyMessage) {
   }
   const axis = make("div", undefined, "axis");
   const graph = make("div", undefined, "graph");
+  graph.style.gridTemplateColumns = "repeat(" + report.requests + ", minmax(0, 1fr))";
   graph.setAttribute("role", "img");
   graph.setAttribute("aria-label",
     label + " request timing chart. " + summary(report) + ". " +
@@ -134,7 +140,8 @@ function chart(label, report, emptyMessage) {
 
 function drawCharts(emptyMessage = "Run verification to see candidate timings.") {
   byId("plot-description").textContent =
-    before.requests + " requests · " + before.budget_ms + " ms budget · simulated clock";
+    before.requests + " requests · " + before.budget_ms + " ms budget · " +
+    (liveSandbox ? "measured over HTTP" : "simulated clock");
 
   byId("before").replaceChildren(chart("Faulty configuration", before));
   byId("after").replaceChildren(chart("Candidate", after, emptyMessage));
@@ -167,7 +174,7 @@ function drawEvidence(data) {
 }
 
 function drawActions(item) {
-  const actions = demo[item.id].actions;
+  const actions = liveSandbox ? [["Run live replay", "rules"]] : demo[item.id].actions;
   const buttons = (modelEnabled ? [...actions, ["Ask the model to propose a fix", "model"]] : actions)
     .map(([label, source], index) => {
       const button = make("button", label, index === 0 ? "action primary" : "action");
@@ -194,19 +201,24 @@ async function choose(item, updateUrl = true) {
   byId("details-run").hidden = true;
   setStatus(initialStatus);
   try {
-    const data = recorded ? demoData.evidence[item.id] :
+    const data = liveSandbox ? null : recorded ? demoData.evidence[item.id] :
       await request("/api/incidents/" + item.id, {signal: controller.signal});
     if (controller.signal.aborted) return;
     const copy = demo[item.id];
     byId("case-title").textContent = copy.title;
-    byId("case-description").textContent = copy.description;
+    byId("case-description").textContent = liveSandbox && item.id === "slow-catalog" ?
+      "Checkout waits on a slow product catalog. The replay tests the repair selected from the dependency evidence." :
+      copy.description;
     drawActions(item);
-    drawEvidence(data);
-    before = data.observation;
+    if (data) drawEvidence(data);
+    before = data?.observation;
     after = undefined;
     inspected = 1;
-    byId("test-rule").textContent = "The same " + before.requests +
-      " requests run each time. A fix must keep every request within " + before.budget_ms + " ms.";
+    byId("evidence").hidden = !data;
+    const count = liveSandbox?.request_count ?? before.requests;
+    const budget = liveSandbox?.budget_ms ?? before.budget_ms;
+    byId("test-rule").textContent = "The same " + count +
+      " requests run each time. A fix must keep every request within " + budget + " ms.";
     drawSummary();
     byId("incident").hidden = false;
   } catch (error) {
@@ -218,7 +230,8 @@ async function choose(item, updateUrl = true) {
 
 function drawSummary(emptyMessage) {
   byId("summary-table").replaceChildren(comparison({before, after}, summaryMeasures, "result-table"));
-  drawCharts(emptyMessage);
+  byId("timings").hidden = !before;
+  if (before) drawCharts(emptyMessage);
 }
 
 function comparison(report, rows = measures, className = "comparison") {
@@ -235,7 +248,7 @@ function comparison(report, rows = measures, className = "comparison") {
     const title = make("th", label);
     title.scope = "row";
     row.append(title);
-    row.insertCell().textContent = report.before[key] + unit;
+    row.insertCell().textContent = report.before ? report.before[key] + unit : "—";
     row.insertCell().textContent = report.after ? report.after[key] + unit : "—";
   }
   return table;
@@ -252,6 +265,12 @@ function exportRun(result) {
 }
 
 function drawResult(result) {
+  if (liveSandbox) {
+    before = result.evidence.observation;
+    drawEvidence(result.evidence);
+    byId("evidence").hidden = false;
+    byId("verifier").textContent = "Live HTTP sandbox · Run " + result.run_id.slice(0, 8);
+  }
   const measured = result.attempts.filter((attempt) => attempt.verification).at(-1);
   after = measured?.verification.after;
   let verdict = result.reason;
@@ -311,9 +330,14 @@ async function runTest(source) {
   for (const button of buttons) button.disabled = true;
   byId("error").hidden = true;
   byId("details-run").hidden = true;
+  if (liveSandbox) {
+    before = undefined;
+    byId("evidence").hidden = true;
+  }
   after = undefined;
   drawSummary(recorded ? "Opening the recorded run…" : "Recording candidate timings…");
-  setStatus(recorded ? "Opening the recorded run…" : "Testing the change…");
+  setStatus(recorded ? "Opening the recorded run…" :
+    liveSandbox ? "Sending test requests to the sandbox…" : "Testing the change…");
   try {
     const result = recorded ? demoData.runs[active + "/" + source] :
       await request("/api/incidents/" + active + "/replay?source=" + encodeURIComponent(source),
@@ -342,6 +366,10 @@ async function start() {
     }
     const available = recorded ? demoData : await request("/api/incidents");
     modelEnabled = !recorded && available.model_enabled;
+    if (available.verifier === "http-sandbox") {
+      liveSandbox = available;
+      byId("data-note").textContent = "Live HTTP sandbox · Rules only · Synthetic checkout requests and receipts.";
+    }
     byId("verifier").textContent = recorded ? "Recorded run from the local verifier" :
       available.verifier === "docker" ? "Isolated worker" : "Local verifier";
     const ordered = Object.keys(demo).map((id) => available.incidents.find((item) => item.id === id));
