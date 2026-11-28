@@ -15,6 +15,7 @@ from time import perf_counter
 from .evidence import evidence
 from .lab import BASE_CONFIG, REVISION, Incident, comparison, config_bytes, validate_config
 from .proposals import Escalate, ModelProvider, Patch, lookup_proposal, rules_proposal
+from .sandbox import HTTP_REVISION, HttpSandbox, SandboxError
 
 
 class ReplayUnavailable(RuntimeError):
@@ -124,9 +125,15 @@ async def run_incident(
     mode: str = "rules",
     backend: str = "local",
     provider: ModelProvider | None = None,
+    *,
+    sandbox: HttpSandbox | None = None,
 ) -> dict:
     started = perf_counter()
-    bundle = evidence(case)
+    if sandbox is not None:
+        backend = "http-sandbox"
+        bundle = evidence(case, await sandbox.baseline(case), HTTP_REVISION)
+    else:
+        bundle = evidence(case)
     result = {
         "incident": {"id": case.id, "title": case.title, "description": case.description},
         "evidence": bundle,
@@ -140,7 +147,7 @@ async def run_incident(
     feedback = None
     for _ in range(2 if mode == "model" else 1):
         call = None
-        if mode in ("model", "single"):
+        if mode in ("model", "single", "model_once"):
             if provider is None:
                 raise ValueError("Model settings are required.")
             proposal, call = await provider.propose(bundle, feedback)
@@ -165,11 +172,11 @@ async def run_incident(
                 *[span["id"] for span in bundle["spans"]],
                 *[entry["id"] for entry in bundle["runbooks"]],
             }
-            result["reason"] = (
-                proposal.reason
-                if set(proposal.evidence_ids) <= known
-                else "The escalation cited evidence outside this incident."
-            )
+            if set(proposal.evidence_ids) <= known:
+                result["reason"] = proposal.reason
+            else:
+                result["reason"] = "The escalation cited evidence outside this incident."
+                attempt["rejection"] = result["reason"]
             break
         if mode in ("lookup", "single"):
             # Baselines count proposals that would reach review without independent gating.
@@ -180,13 +187,16 @@ async def run_incident(
             else:
                 candidate = validate_proposal(bundle, proposal)
             attempt["diff"] = patch_text(candidate)
-            report = await asyncio.to_thread(verify, case, candidate, backend)
+            if sandbox is None:
+                report = await asyncio.to_thread(verify, case, candidate, backend)
+            else:
+                report = await sandbox.verify(case, candidate)
         except ValueError as exc:
             attempt["rejection"] = str(exc)
             result["reason"] = str(exc)
             feedback = {"rejection": str(exc)}
             continue
-        except ReplayUnavailable as exc:
+        except (ReplayUnavailable, SandboxError) as exc:
             result.update(status="blocked", reason=str(exc))
             break
         attempt["verification"] = report
@@ -197,7 +207,7 @@ async def run_incident(
                 handoff={
                     "diff": attempt["diff"],
                     "checkout_config": candidate,
-                    "revision": REVISION,
+                    "revision": report["revision"],
                     "artifact_sha256": report["artifact_sha256"],
                 },
             )

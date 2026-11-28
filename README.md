@@ -25,6 +25,41 @@ Open http://127.0.0.1:8000. Start with **Slow catalog**.
 
 The default view shows before-and-after counts and the verdict. Expand **Inspect individual requests** for the timing plots. Expand **See verification checks and export** for the diff and run JSON.
 
+## Replay against a running checkout sandbox
+
+The HTTP sandbox is a separate local execution path. It sends real HTTP requests over loopback, exercises a SQLite connection pool, and calls a sandbox catalog over HTTP. The checkout returns a synthetic receipt for a fixed SKU. It has no payment integration, customer data, production credentials, or production endpoint. Each baseline and candidate starts with a fresh pool and configuration.
+
+```sh
+uv sync --locked
+uv run python -m checkout_replay sandbox-replay slow-catalog --source lookup --output rejected.json
+uv run python -m checkout_replay sandbox-replay slow-catalog --source rules --output recovered.json
+uv run python -m checkout_replay sandbox-eval --output http-rules.json
+```
+
+The HTTP suite measures wall time against a 110 ms per-request budget and runs 12 requests per candidate. It also checks the receipt, healthy checkout, and whether a cache miss still calls origin. The browser demo uses its original deterministic 24-request workload with an 80 ms simulated budget.
+
+To compare the rules with a live model, set `CHECKOUT_REPLAY_MODEL`, `OPENAI_BASE_URL` and, for an authenticated server, `OPENAI_API_KEY`. Then run:
+
+```sh
+uv run python -m checkout_replay sandbox-eval --live --output http-comparison.json
+```
+
+Both strategies receive the same captured evidence and get one proposal per incident. The verifier applies the same checks to both and tests each candidate in fresh sandbox state. The report separates abstention, a proposed patch that lacks evidence, provider errors, and successful handoffs. The 12 cases cover variations of two known faults, including four with missing dependency evidence. This tests the model on a bounded incident family.
+
+### Captured HTTP benchmark
+
+This run used [Qwen2.5-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) with [llama.cpp b12823](https://github.com/ggml-org/llama.cpp/releases/tag/b12823) on a local CPU. Each row covers the same 12 incidents, including 8 repairable cases and 4 missing-evidence cases.
+
+| Proposal source | Verified repairs (of 8) | Correct abstentions (of 4) | Patches proposed without evidence | Incorrect handoffs | Provider errors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Evidence rules | 8 | 4 | 0 | 0 | 0 |
+| Live Qwen2.5-1.5B-Instruct | 1 | 4 | 0 | 0 | 0 |
+
+Model calls averaged 5.97 seconds on this machine. These timings reflect this runtime and hardware.
+The rules already cover both fault families in the suite. This comparison cannot establish how either approach would handle an unfamiliar fault.
+
+[Inspect the captured report](https://chandrumunisamy.github.io/checkout-replay/assets/http-sandbox.json) for per-incident evidence, decisions, measured HTTP results, and runtime metadata.
+
 ## Evaluate from the terminal
 
 ```sh
@@ -46,7 +81,7 @@ These counts come from the bundled workload with the local verifier. For the loo
 
 ## Live proposals
 
-Set `CHECKOUT_REPLAY_MODEL` and, as needed, `OPENAI_API_KEY` and `OPENAI_BASE_URL` (the base path ending in `/v1` or your provider's equivalent). The adapter uses OpenAI-compatible chat completions with JSON mode. Enable the live option in the console with `CHECKOUT_REPLAY_ENABLE_MODEL=1`. The CLI opts in explicitly.
+Set `CHECKOUT_REPLAY_MODEL` and, as needed, `OPENAI_API_KEY` and `OPENAI_BASE_URL` (the base path ending in `/v1` or your provider's equivalent). The adapter uses OpenAI-compatible chat completions with schema-constrained JSON output. Enable the live option in the console with `CHECKOUT_REPLAY_ENABLE_MODEL=1`. The CLI opts in explicitly.
 
 ```sh
 uv run python -m checkout_replay replay slow-catalog --source model

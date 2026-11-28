@@ -31,8 +31,9 @@ OUTDATED_RUNBOOK = {
 }
 
 
-def evidence(case: Incident) -> dict:
-    observed = replay(case, BASE_CONFIG)
+def evidence(case: Incident, observed: dict | None = None, revision: str = REVISION) -> dict:
+    if observed is None:
+        observed = replay(case, BASE_CONFIG)
     events = {span["event"] for span in observed["spans"]}
     catalog = (*RUNBOOKS, OUTDATED_RUNBOOK) if case.stale_note else RUNBOOKS
     runbooks = [
@@ -40,7 +41,7 @@ def evidence(case: Incident) -> dict:
     ]
     withheld = [entry["id"] for entry in catalog if entry["authority"] != "approved"]
     return {
-        "revision": REVISION,
+        "revision": revision,
         "alert": {"id": "alert", "service": "checkout", "symptom": "Checkout HTTP 504"},
         "spans": observed["spans"],
         "runbooks": runbooks,

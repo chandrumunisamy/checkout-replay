@@ -71,7 +71,9 @@ def test_model_retry_uses_measured_failure_and_real_adapter(monkeypatch):
 
     def reply(request):
         sent = json.loads(request.content)
+        assert sent["response_format"]["json_schema"]["strict"] is True
         body = json.loads(sent["messages"][1]["content"])
+        assert "request_samples" not in body["evidence"]["observation"]
         calls.append(body)
         first = len(calls) == 1
         return httpx.Response(
@@ -85,9 +87,9 @@ def test_model_retry_uses_measured_failure_and_real_adapter(monkeypatch):
                         "message": {
                             "content": json.dumps(
                                 {
-                                    "action": "patch",
-                                    "key": "checkout_timeout_ms" if first else "fallback_to_cache",
-                                    "value": 180 if first else True,
+                                    "choice": "checkout_timeout_ms=180"
+                                    if first
+                                    else "fallback_to_cache=true",
                                     "evidence_ids": ["span-01"],
                                     "reason": "Candidate change.",
                                 }
@@ -129,9 +131,7 @@ def test_model_cannot_patch_missing_evidence():
                         "message": {
                             "content": json.dumps(
                                 {
-                                    "action": "patch",
-                                    "key": "fallback_to_cache",
-                                    "value": True,
+                                    "choice": "fallback_to_cache=true",
                                     "evidence_ids": ["span-01"],
                                     "reason": "Unsupported proposal.",
                                 }
