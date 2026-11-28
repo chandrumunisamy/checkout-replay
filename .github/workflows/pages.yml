@@ -26,6 +26,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked pytest -q
       - run: uv run --locked python -m checkout_replay.build_demo dist
+        env:
+          CHECKOUT_REPLAY_PUBLIC_API: ${{ vars.CHECKOUT_REPLAY_PUBLIC_API }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

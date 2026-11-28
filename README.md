@@ -6,7 +6,7 @@ A local incident-repair workbench for one instrumented checkout workload. Two fa
 
 ## Public demo
 
-[Open Checkout Replay](https://chandrumunisamy.github.io/checkout-replay/) in a browser. The public demo needs no login or installation. Its buttons open recorded runs of bundled samples, including request timings, verification checks, and downloadable JSON. **Live HTTP replay is available locally** using the instructions below.
+[Open Checkout Replay](https://chandrumunisamy.github.io/checkout-replay/) in a browser. The public demo needs no login or installation. **Run live replay** sends a request to the Python backend on Vercel. Each click starts a fresh HTTP sandbox, uses evidence rules to choose a fix or abstain, and returns measured timings and verification checks. The demo uses three bundled test incidents and synthetic receipts. The benchmark download is a separate recorded report.
 
 ## Run the live browser demo locally
 
@@ -47,7 +47,7 @@ uv run python -m checkout_replay sandbox-replay slow-catalog --source rules --ou
 uv run python -m checkout_replay sandbox-eval --output http-rules.json
 ```
 
-The HTTP suite measures wall time against a 110 ms per-request budget and runs 12 requests per candidate. It also checks the receipt, healthy checkout, and whether a cache miss still calls origin. The browser demo uses its original deterministic 24-request workload with an 80 ms simulated budget.
+The HTTP suite measures wall time against a 110 ms per-request budget and runs 12 requests per candidate. It also checks the receipt, healthy checkout, and whether a cache miss still calls origin. The local simulation workbench uses a separate deterministic 24-request workload with an 80 ms simulated budget.
 
 To compare the rules with a live model, set `CHECKOUT_REPLAY_MODEL`, `OPENAI_BASE_URL` and, for an authenticated server, `OPENAI_API_KEY`. Then run:
 

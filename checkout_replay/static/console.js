@@ -41,6 +41,7 @@ let after;
 let inspected = 1;
 let modelEnabled = false;
 const recorded = document.documentElement.dataset.demo === "recorded";
+const apiBase = document.documentElement.dataset.apiBase || "";
 let demoData;
 let liveSandbox;
 
@@ -202,7 +203,7 @@ async function choose(item, updateUrl = true) {
   setStatus(initialStatus);
   try {
     const data = liveSandbox ? null : recorded ? demoData.evidence[item.id] :
-      await request("/api/incidents/" + item.id, {signal: controller.signal});
+      await request(apiBase + "/api/incidents/" + item.id, {signal: controller.signal});
     if (controller.signal.aborted) return;
     const copy = demo[item.id];
     byId("case-title").textContent = copy.title;
@@ -340,7 +341,7 @@ async function runTest(source) {
     liveSandbox ? "Sending test requests to the sandbox…" : "Testing the change…");
   try {
     const result = recorded ? demoData.runs[active + "/" + source] :
-      await request("/api/incidents/" + active + "/replay?source=" + encodeURIComponent(source),
+      await request(apiBase + "/api/incidents/" + active + "/replay?source=" + encodeURIComponent(source),
       {method: "POST", signal: controller.signal, headers: {"X-Checkout-Replay-Request": "console"}});
     if (!controller.signal.aborted) {
       drawResult(result);
@@ -366,10 +367,12 @@ async function start() {
       byId("data-note").textContent = "Public demo · Recorded replays of sample data. Live HTTP replay runs locally.";
       demoData = await request("./assets/demo.json");
     }
-    const available = recorded ? demoData : await request("/api/incidents");
+    const available = recorded ? demoData : await request(apiBase + "/api/incidents");
     modelEnabled = !recorded && available.model_enabled;
     if (available.verifier === "http-sandbox") {
       liveSandbox = available;
+      byId("intro-copy").textContent =
+        "Run checkout test traffic against a sandbox. The rules choose a fix, and the replay checks whether it worked.";
       byId("data-note").textContent = "Live HTTP sandbox · Rules only · Synthetic checkout requests and receipts.";
     }
     byId("verifier").textContent = recorded ? "Recorded run from the local verifier" :
